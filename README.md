@@ -136,8 +136,8 @@ npm run tauri build
 仓库已内置 [release.yml](./.github/workflows/release.yml)，无需本地拥有 Mac，推送版本标签即可自动在云端并行打包 Windows `.exe` 与 macOS（Apple Silicon / Intel）`.dmg` 并创建 Release 草稿：
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+git tag v0.0.1
+git push origin v0.0.1
 ```
 
 也可以在 GitHub 仓库的 **Actions → Release Ortho (Windows & macOS) → Run workflow** 中手动一键触发构建

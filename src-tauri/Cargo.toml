@@ -1,6 +1,6 @@
 [package]
 name = "ps-sst"
-version = "1.0.0"
+version = "0.0.1"
 description = "无损角色三视图与设定板一键合成桌面工具"
 authors = ["ps-sst"]
 edition = "2021"
