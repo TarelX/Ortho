@@ -1,0 +1,203 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 440" width="1200" height="440" role="img" aria-label="Ortho - 无损角色三视图与设定板一键合成工具">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#17171b"/>
+      <stop offset="55%" stop-color="#121215"/>
+      <stop offset="100%" stop-color="#0e0e11"/>
+    </linearGradient>
+    <radialGradient id="amberGlow" cx="76%" cy="46%" r="38%">
+      <stop offset="0%" stop-color="#E59A3C" stop-opacity="0.16"/>
+      <stop offset="55%" stop-color="#E59A3C" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#E59A3C" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="faceBlurGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#E59A3C" stop-opacity="0.88"/>
+      <stop offset="58%" stop-color="#E59A3C" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#E59A3C" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="studioGrid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M 28 0 L 0 0 0 28" fill="none" stroke="#24242b" stroke-width="1"/>
+    </pattern>
+    <clipPath id="stageClip">
+      <rect x="656" y="68" width="490" height="320" rx="16"/>
+    </clipPath>
+    <clipPath id="sheetClip">
+      <rect x="698" y="88" width="406" height="242" rx="6"/>
+    </clipPath>
+    <filter id="sheetShadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000000" flood-opacity="0.55"/>
+    </filter>
+  </defs>
+
+  <!-- Outer Card -->
+  <rect x="0.5" y="0.5" width="1199" height="439" rx="22" fill="url(#bgGrad)" stroke="#27272e" stroke-width="1"/>
+  <rect x="1" y="1" width="1198" height="438" rx="21.5" fill="url(#amberGlow)"/>
+
+  <!-- Top Metadata Line -->
+  <circle cx="62" cy="46" r="4.5" fill="#E59A3C"/>
+  <text x="76" y="50.5" fill="#9a9aa6" font-family="'JetBrains Mono','SF Mono',Consolas,monospace" font-size="12.5" font-weight="600" letter-spacing="2.2">ORTHO / CHARACTER TURNAROUND STUDIO</text>
+  <text x="1144" y="50.5" text-anchor="end" fill="#7c7c88" font-family="'JetBrains Mono','SF Mono',Consolas,monospace" font-size="12" font-weight="500" letter-spacing="1.8">LOCAL-FIRST · ZERO LOSS</text>
+
+  <!-- Left Editorial Typography -->
+  <text x="56" y="148" fill="#f7f7f8" font-family="'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="78" font-weight="800" letter-spacing="-2.5">Ortho</text>
+
+  <text x="58" y="212" fill="#f2f2f4" font-family="'PingFang SC','Microsoft YaHei','Noto Sans SC',-apple-system,sans-serif" font-size="35" font-weight="700" letter-spacing="-0.4">把多角度原片，</text>
+  <text x="58" y="258" fill="#f2f2f4" font-family="'PingFang SC','Microsoft YaHei','Noto Sans SC',-apple-system,sans-serif" font-size="35" font-weight="700" letter-spacing="-0.4">一键合成无损三视图</text>
+
+  <!-- Signature Amber Horizon Bar -->
+  <rect x="58" y="276" width="88" height="4" rx="2" fill="#E59A3C"/>
+
+  <!-- Supporting Copy -->
+  <text x="58" y="316" fill="#a1a1ad" font-family="'PingFang SC','Microsoft YaHei','Noto Sans SC',-apple-system,sans-serif" font-size="16" font-weight="400">纯本地离线 AI 扶正归槽 · 等高对齐 · 全身糊脸 · 分层 PSD 导出</text>
+
+  <!-- Bottom 3 Capability Capsules -->
+  <g font-family="'JetBrains Mono','SF Mono',Consolas,monospace" font-size="11.5" font-weight="600" letter-spacing="1">
+    <rect x="58" y="346" width="144" height="32" rx="16" fill="#1e1e23" stroke="#31313a" stroke-width="1"/>
+    <text x="130" y="366" text-anchor="middle" fill="#d8d8df">RUST + TAURI 2</text>
+
+    <rect x="214" y="346" width="154" height="32" rx="16" fill="#1e1e23" stroke="#31313a" stroke-width="1"/>
+    <text x="291" y="366" text-anchor="middle" fill="#E59A3C">OFFLINE ONNX AI</text>
+
+    <rect x="380" y="346" width="148" height="32" rx="16" fill="#1e1e23" stroke="#31313a" stroke-width="1"/>
+    <text x="454" y="366" text-anchor="middle" fill="#d8d8df">PNG · JPG · PSD</text>
+  </g>
+
+  <!-- Right Studio Stage -->
+  <rect x="656" y="68" width="490" height="320" rx="16" fill="#16161a" stroke="#282830" stroke-width="1"/>
+  <g clip-path="url(#stageClip)">
+    <rect x="656" y="68" width="490" height="320" fill="url(#studioGrid)"/>
+    <!-- Subtle Crosshair Ring -->
+    <circle cx="901" cy="212" r="148" fill="none" stroke="#2c2c35" stroke-width="1" stroke-dasharray="4 6"/>
+    <line x1="656" y1="212" x2="1146" y2="212" stroke="#23232a" stroke-width="1"/>
+    <line x1="901" y1="68" x2="901" y2="388" stroke="#23232a" stroke-width="1"/>
+  </g>
+
+  <!-- Decorative Precision Stars -->
+  <path d="M1120 96 L1123 104 L1131 107 L1123 110 L1120 118 L1117 110 L1109 107 L1117 104 Z" fill="#E59A3C" opacity="0.9"/>
+  <circle cx="678" cy="114" r="4" fill="#E59A3C" opacity="0.7"/>
+  <circle cx="1126" cy="340" r="3" fill="#e4e4e7" opacity="0.45"/>
+
+  <!-- Character Turnaround Contact Sheet Preview -->
+  <g filter="url(#sheetShadow)">
+    <rect x="698" y="88" width="406" height="242" rx="6" fill="#f3f3f1"/>
+  </g>
+  <g clip-path="url(#sheetClip)">
+  <g transform="translate(0, 12)">
+    <!-- Sheet Hairline Dividers (9-grid layout: top hero + 4 fullbody, bottom 4 closeups) -->
+    <!-- Top row height: 162 (y=76..238), Bottom row height: 90 (y=238..328) -->
+    <!-- Hero closeup: x=698..858 (w=160), 4 full-body slots: 61.5px each -->
+    <rect x="698" y="76" width="160" height="162" fill="#ecece8"/>
+    <rect x="858" y="76" width="61.5" height="162" fill="#f5f5f3"/>
+    <rect x="919.5" y="76" width="61.5" height="162" fill="#f0f0ed"/>
+    <rect x="981" y="76" width="61.5" height="162" fill="#f5f5f3"/>
+    <rect x="1042.5" y="76" width="61.5" height="162" fill="#f0f0ed"/>
+
+    <!-- Bottom 4 closeup cells (101.5px each) -->
+    <rect x="698" y="238" width="101.5" height="90" fill="#f4f4f2"/>
+    <rect x="799.5" y="238" width="101.5" height="90" fill="#ededeb"/>
+    <rect x="901" y="238" width="101.5" height="90" fill="#f4f4f2"/>
+    <rect x="1002.5" y="238" width="101.5" height="90" fill="#ededeb"/>
+
+    <!-- Hero Front Portrait Silhouette -->
+    <g fill="#232328">
+      <ellipse cx="778" cy="146" rx="28" ry="34"/>
+      <rect x="766" y="174" width="24" height="18" rx="6"/>
+      <path d="M718 242 C722 198, 748 188, 778 188 C808 188, 834 198, 838 242 Z"/>
+    </g>
+    <!-- Hero subtle studio framing lines -->
+    <line x1="704" y1="142" x2="852" y2="142" stroke="#E59A3C" stroke-width="1" stroke-dasharray="3 3" opacity="0.65"/>
+
+    <!-- Full-body Slot 1: Front -->
+    <g transform="translate(888.75, 0)" fill="#2a2a30">
+      <ellipse cx="0" cy="108" rx="9.5" ry="11.5"/>
+      <rect x="-12" y="122" width="24" height="44" rx="7"/>
+      <rect x="-16" y="124" width="5" height="40" rx="2.5"/>
+      <rect x="11" y="124" width="5" height="40" rx="2.5"/>
+      <rect x="-10" y="164" width="8.5" height="58" rx="4"/>
+      <rect x="1.5" y="164" width="8.5" height="58" rx="4"/>
+      <!-- Face blur feathered glow -->
+      <ellipse cx="0" cy="108" rx="11.5" ry="12.5" fill="url(#faceBlurGlow)"/>
+      <ellipse cx="0" cy="108" rx="9" ry="10" fill="none" stroke="#E59A3C" stroke-width="1" stroke-dasharray="2.5 2"/>
+    </g>
+
+    <!-- Full-body Slot 2: Right 90° -->
+    <g transform="translate(950.25, 0)" fill="#2a2a30">
+      <ellipse cx="1.5" cy="108" rx="8.5" ry="11.5"/>
+      <rect x="-8" y="122" width="16" height="44" rx="6.5"/>
+      <rect x="-6.5" y="164" width="13" height="58" rx="5"/>
+      <!-- Face blur feathered glow -->
+      <ellipse cx="3" cy="108" rx="10" ry="11.5" fill="url(#faceBlurGlow)"/>
+      <ellipse cx="3" cy="108" rx="7.5" ry="9" fill="none" stroke="#E59A3C" stroke-width="1" stroke-dasharray="2.5 2"/>
+    </g>
+
+    <!-- Full-body Slot 3: Left 90° -->
+    <g transform="translate(1011.75, 0)" fill="#2a2a30">
+      <ellipse cx="-1.5" cy="108" rx="8.5" ry="11.5"/>
+      <rect x="-8" y="122" width="16" height="44" rx="6.5"/>
+      <rect x="-6.5" y="164" width="13" height="58" rx="5"/>
+      <!-- Face blur feathered glow -->
+      <ellipse cx="-3" cy="108" rx="10" ry="11.5" fill="url(#faceBlurGlow)"/>
+      <ellipse cx="-3" cy="108" rx="7.5" ry="9" fill="none" stroke="#E59A3C" stroke-width="1" stroke-dasharray="2.5 2"/>
+    </g>
+
+    <!-- Full-body Slot 4: Back (no face blur!) -->
+    <g transform="translate(1073.25, 0)" fill="#36363e">
+      <ellipse cx="0" cy="108" rx="9.5" ry="11.5"/>
+      <rect x="-12" y="122" width="24" height="44" rx="7"/>
+      <rect x="-16" y="124" width="5" height="40" rx="2.5"/>
+      <rect x="11" y="124" width="5" height="40" rx="2.5"/>
+      <rect x="-10" y="164" width="8.5" height="58" rx="4"/>
+      <rect x="1.5" y="164" width="8.5" height="58" rx="4"/>
+    </g>
+
+    <!-- Equal-Height Head & Foot Alignment Lines across all 4 Full-Body Slots -->
+    <line x1="858" y1="96" x2="1104" y2="96" stroke="#E59A3C" stroke-width="1" stroke-dasharray="4 3" opacity="0.8"/>
+    <line x1="858" y1="222" x2="1104" y2="222" stroke="#E59A3C" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.85"/>
+
+    <!-- Bottom 4 Angle Closeup Silhouettes -->
+    <g fill="#2e2e35">
+      <!-- R45 -->
+      <ellipse cx="751" cy="276" rx="16" ry="20"/>
+      <path d="M715 330 C719 302, 735 296, 751 296 C768 296, 782 304, 785 330 Z"/>
+      <!-- L45 -->
+      <ellipse cx="848" cy="276" rx="16" ry="20"/>
+      <path d="M815 330 C818 304, 832 296, 849 296 C865 296, 881 302, 885 330 Z"/>
+      <!-- L90 -->
+      <ellipse cx="949" cy="276" rx="14.5" ry="20"/>
+      <path d="M922 330 C924 303, 938 296, 954 296 C970 296, 982 305, 985 330 Z"/>
+      <!-- R90 -->
+      <ellipse cx="1055" cy="276" rx="14.5" ry="20"/>
+      <path d="M1019 330 C1022 305, 1034 296, 1050 296 C1066 296, 1080 303, 1082 330 Z"/>
+    </g>
+
+    <!-- Hairline Grid Borders -->
+    <path d="M858 76 V238 M919.5 76 V238 M981 76 V238 M1042.5 76 V238 M698 238 H1104 M799.5 238 V328 M901 238 V328 M1002.5 238 V328" stroke="#d4d4d0" stroke-width="1"/>
+
+    <!-- Active Slot Selection Frame on Hero -->
+    <rect x="699" y="77" width="158" height="160" fill="none" stroke="#E59A3C" stroke-width="2"/>
+
+    <!-- Minimal Corner Tags -->
+    <g font-family="'PingFang SC','Microsoft YaHei',sans-serif" font-size="8.5" font-weight="600">
+      <rect x="704" y="82" width="48" height="15" rx="3" fill="#19191b" fill-opacity="0.88"/>
+      <text x="728" y="92.5" text-anchor="middle" fill="#E59A3C">正面大特写</text>
+
+      <rect x="862" y="82" width="28" height="14" rx="2.5" fill="#19191b" fill-opacity="0.72"/>
+      <text x="876" y="92" text-anchor="middle" fill="#f2f2f3">正面</text>
+
+      <rect x="923.5" y="82" width="30" height="14" rx="2.5" fill="#19191b" fill-opacity="0.72"/>
+      <text x="938.5" y="92" text-anchor="middle" fill="#f2f2f3">右90°</text>
+
+      <rect x="985" y="82" width="30" height="14" rx="2.5" fill="#19191b" fill-opacity="0.72"/>
+      <text x="1000" y="92" text-anchor="middle" fill="#f2f2f3">左90°</text>
+
+      <rect x="1046.5" y="82" width="28" height="14" rx="2.5" fill="#19191b" fill-opacity="0.72"/>
+      <text x="1060.5" y="92" text-anchor="middle" fill="#f2f2f3">背面</text>
+    </g>
+  </g>
+  </g>
+
+  <!-- Floating Status Pill on Stage -->
+  <rect x="802" y="344" width="198" height="30" rx="15" fill="#f4f4f2"/>
+  <circle cx="826" cy="359" r="3.5" fill="#E59A3C"/>
+  <text x="910" y="363" text-anchor="middle" fill="#141417" font-family="'JetBrains Mono','SF Mono',Consolas,monospace" font-size="11.5" font-weight="700" letter-spacing="1.2">6K LOSSLESS · PSD</text>
+</svg>

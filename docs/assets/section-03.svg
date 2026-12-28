@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 66" width="1200" height="66" role="img" aria-label="03 快速上手与双端构建">
+  <rect x="0.5" y="0.5" width="1199" height="65" rx="14" fill="#f4f2ec" stroke="#e4e0d5" stroke-width="1"/>
+  <text x="28" y="40.5" fill="#18181b" font-family="'JetBrains Mono','SF Mono',Consolas,monospace" font-size="20" font-weight="700">03</text>
+  <line x1="68" y1="20" x2="68" y2="46" stroke="#d4cfc2" stroke-width="1.5"/>
+  <text x="86" y="40" fill="#18181b" font-family="'PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="20" font-weight="700">安装与双端构建</text>
+  <text x="266" y="39" fill="#7c776b" font-family="'JetBrains Mono','SF Mono',Consolas,monospace" font-size="13" font-weight="600" letter-spacing="2">INSTALL &amp; BUILD</text>
+  <text x="1136" y="38.5" text-anchor="end" fill="#6b665c" font-family="'PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="14" font-weight="500">Windows / macOS 开箱即用 · 云端自动发版</text>
+  <path d="M1162 24 L1164.5 30.5 L1171 33 L1164.5 35.5 L1162 42 L1159.5 35.5 L1153 33 L1159.5 30.5 Z" fill="#E59A3C"/>
+</svg>

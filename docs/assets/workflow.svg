@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 206" width="1200" height="206" role="img" aria-label="Ortho 四步离线无损合成工作流">
+  <defs>
+    <linearGradient id="wfBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#17171b"/>
+      <stop offset="100%" stop-color="#111114"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="0.5" y="0.5" width="1199" height="205" rx="18" fill="url(#wfBg)" stroke="#27272e" stroke-width="1"/>
+
+  <!-- Step 1 -->
+  <g transform="translate(26, 26)">
+    <rect x="0" y="0" width="262" height="154" rx="12" fill="#1b1b20" stroke="#2a2a32" stroke-width="1"/>
+    <text x="18" y="30" fill="#E59A3C" font-family="'JetBrains Mono','SF Mono',Consolas,monospace" font-size="11.5" font-weight="700" letter-spacing="1.4">STEP 01</text>
+    <!-- Folder Import Icon -->
+    <g transform="translate(216, 16)" fill="none" stroke="#E59A3C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M2 5a2 2 0 0 1 2-2h5l2 2h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5Z"/>
+      <path d="M12 10v5m-2.5-2.5L12 10l2.5 2.5"/>
+    </g>
+    <text x="18" y="64" fill="#f4f4f5" font-family="'PingFang SC','Microsoft YaHei',sans-serif" font-size="17" font-weight="700">拖入原片或角色目录</text>
+    <text x="18" y="92" fill="#a1a1ad" font-family="'PingFang SC','Microsoft YaHei',sans-serif" font-size="12.8">支持单人多图与批量多角色文件夹</text>
+    <text x="18" y="114" fill="#a1a1ad" font-family="'PingFang SC','Microsoft YaHei',sans-serif" font-size="12.8">导入，无视异常 EXIF 自动四向扶正</text>
+    <rect x="18" y="130" width="64" height="3" rx="1.5" fill="#E59A3C" opacity="0.75"/>
+  </g>
+
+  <!-- Arrow 1->2 -->
+  <path d="M298 103 H314 M309 98 L315 103 L309 108" fill="none" stroke="#52525b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Step 2 -->
+  <g transform="translate(322, 26)">
+    <rect x="0" y="0" width="262" height="154" rx="12" fill="#1b1b20" stroke="#2a2a32" stroke-width="1"/>
+    <text x="18" y="30" fill="#E59A3C" font-family="'JetBrains Mono','SF Mono',Consolas,monospace" font-size="11.5" font-weight="700" letter-spacing="1.4">STEP 02</text>
+    <!-- AI Grid Icon -->
+    <g transform="translate(216, 16)" fill="none" stroke="#E59A3C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+      <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+      <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+      <path d="M17.5 14v7M14 17.5h7"/>
+    </g>
+    <text x="18" y="64" fill="#f4f4f5" font-family="'PingFang SC','Microsoft YaHei',sans-serif" font-size="17" font-weight="700">离线 AI 视角智能归槽</text>
+    <text x="18" y="92" fill="#a1a1ad" font-family="'PingFang SC','Microsoft YaHei',sans-serif" font-size="12.8">本地 YOLOv8n-Pose 17 关键点识别</text>
+    <text x="18" y="114" fill="#a1a1ad" font-family="'PingFang SC','Microsoft YaHei',sans-serif" font-size="12.8">正/侧/背与全身/特写，全局最优排布</text>
+    <rect x="18" y="130" width="64" height="3" rx="1.5" fill="#E59A3C" opacity="0.75"/>
+  </g>
+
+  <!-- Arrow 2->3 -->
+  <path d="M594 103 H610 M605 98 L611 103 L605 108" fill="none" stroke="#52525b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Step 3 -->
+  <g transform="translate(618, 26)">
+    <rect x="0" y="0" width="262" height="154" rx="12" fill="#1b1b20" stroke="#2a2a32" stroke-width="1"/>
+    <text x="18" y="30" fill="#E59A3C" font-family="'JetBrains Mono','SF Mono',Consolas,monospace" font-size="11.5" font-weight="700" letter-spacing="1.4">STEP 03</text>
+    <!-- Align & Blur Icon -->
+    <g transform="translate(216, 16)" fill="none" stroke="#E59A3C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="3" y1="5" x2="21" y2="5"/>
+      <line x1="3" y1="19" x2="21" y2="19"/>
+      <circle cx="12" cy="12" r="3.5" stroke-dasharray="2.2 1.8"/>
+    </g>
+    <text x="18" y="64" fill="#f4f4f5" font-family="'PingFang SC','Microsoft YaHei',sans-serif" font-size="17" font-weight="700">等高对齐与面部羽化</text>
+    <text x="18" y="92" fill="#a1a1ad" font-family="'PingFang SC','Microsoft YaHei',sans-serif" font-size="12.8">全身等高齐脚防裁切、特写眼位对齐</text>
+    <text x="18" y="114" fill="#a1a1ad" font-family="'PingFang SC','Microsoft YaHei',sans-serif" font-size="12.8">非背面全身照自动柔边高斯模糊人脸</text>
+    <rect x="18" y="130" width="64" height="3" rx="1.5" fill="#E59A3C" opacity="0.75"/>
+  </g>
+
+  <!-- Arrow 3->4 -->
+  <path d="M890 103 H906 M901 98 L907 103 L901 108" fill="none" stroke="#52525b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Step 4 -->
+  <g transform="translate(914, 26)">
+    <rect x="0" y="0" width="260" height="154" rx="12" fill="#1b1b20" stroke="#2a2a32" stroke-width="1"/>
+    <text x="18" y="30" fill="#E59A3C" font-family="'JetBrains Mono','SF Mono',Consolas,monospace" font-size="11.5" font-weight="700" letter-spacing="1.4">STEP 04</text>
+    <!-- Export Layers Icon -->
+    <g transform="translate(214, 16)" fill="none" stroke="#E59A3C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="12 3 21 7.5 12 12 3 7.5 12 3"/>
+      <polyline points="3 12 12 16.5 21 12"/>
+      <polyline points="3 16.5 12 21 21 16.5"/>
+    </g>
+    <text x="18" y="64" fill="#f4f4f5" font-family="'PingFang SC','Microsoft YaHei',sans-serif" font-size="17" font-weight="700">多核真无损合成导出</text>
+    <text x="18" y="92" fill="#a1a1ad" font-family="'PingFang SC','Microsoft YaHei',sans-serif" font-size="12.8">Rust + Rayon 直读高清原图重采样</text>
+    <text x="18" y="114" fill="#a1a1ad" font-family="'PingFang SC','Microsoft YaHei',sans-serif" font-size="12.8">支持 2K/4K/6K 无损 PNG 与分层 PSD</text>
+    <rect x="18" y="130" width="64" height="3" rx="1.5" fill="#E59A3C" opacity="0.75"/>
+  </g>
+</svg>
