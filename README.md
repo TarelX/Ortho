@@ -9,11 +9,12 @@
 <br />
 
 <p align="center">
+  <a href="https://github.com/TarelX/Ortho/stargazers"><img src="https://img.shields.io/github/stars/TarelX/Ortho?style=flat-square&label=Stars&labelColor=19191b&color=E59A3C" alt="GitHub Stars" /></a>
+  <a href="https://github.com/TarelX/Ortho/releases"><img src="https://img.shields.io/github/v/release/TarelX/Ortho?include_prereleases&style=flat-square&label=Release&labelColor=19191b&color=e4e4e7" alt="Latest Release" /></a>
   <img src="https://img.shields.io/badge/Engine-Rust%20%2B%20Tauri%202-E59A3C?style=flat-square&labelColor=19191b" alt="Rust + Tauri 2" />
   <img src="https://img.shields.io/badge/Pose%20AI-YOLOv8n--Pose%20Offline-e4e4e7?style=flat-square&labelColor=19191b" alt="Offline ONNX AI" />
   <img src="https://img.shields.io/badge/Export-PNG%20%C2%B7%20JPG%20%C2%B7%20Layered%20PSD-E59A3C?style=flat-square&labelColor=19191b" alt="Export Formats" />
   <img src="https://img.shields.io/badge/Platform-Windows%20%C2%B7%20macOS-e4e4e7?style=flat-square&labelColor=19191b" alt="Windows and macOS" />
-  <img src="https://img.shields.io/badge/Version-v1.0.0-d4d4d8?style=flat-square&labelColor=19191b" alt="Version 1.0.0" />
 </p>
 
 <br />
@@ -39,7 +40,6 @@
 
 <img src="./docs/assets/section-02.svg" alt="02 内置版式与交互" width="100%" />
 
-<br />
 
 ### 内置 5 套专业设定板版式
 
@@ -64,7 +64,7 @@
 | 开关参考线与视角标签 | `G` | `G` |
 | 单格智能对齐 | 双击画格 | 双击画格 |
 
-<details>
+<details open>
 <summary><b>查看技术栈与工程目录结构</b></summary>
 
 <br />
@@ -93,11 +93,10 @@ Ortho/
 
 <img src="./docs/assets/section-03.svg" alt="03 安装与双端构建" width="100%" />
 
-<br />
 
 ### 直接下载安装包（推荐）
 
-前往本仓库右侧 **Releases** 页面下载对应系统的离线安装包（内置 AI 模型，无需配置 Python 或任何运行库）：
+前往本仓库的 [Releases 页面](https://github.com/TarelX/Ortho/releases) 下载对应系统的离线安装包（内置 AI 模型，无需配置 Python 或任何运行库）：
 
 - **Windows（x64）**：下载 `Ortho_*_x64-setup.exe` 双击安装。
 - **macOS（Apple Silicon M1/M2/M3/M4）**：下载 `Ortho_*_aarch64.dmg`
