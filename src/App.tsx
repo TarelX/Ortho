@@ -1,14 +1,31 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { listen } from "@tauri-apps/api/event";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import {
+  BookOpen,
+  ChevronRight,
+  Coins,
+  Crown,
+  Download,
+  ExternalLink,
+  LogOut,
+  RefreshCw,
+  User,
+} from "lucide-react";
 import {
   AnalyzedImage,
+  BatchExportItemInput,
   BatchExportSummary,
   CanvasSettings,
   CharacterWorkspace,
   ExportResult,
   FaceBlurRegion,
+  PlatformUserProfile,
   SheetTemplate,
   SlotState,
+  TemplatePriceItem,
+  UpdateCheckResult,
 } from "./types";
 import {
   SHEET_TEMPLATES,
@@ -26,19 +43,31 @@ import { smartMatchAssetsToTemplate } from "./lib/smartAssign";
 import {
   analyzeImagesRust,
   expandImagePathsRust,
-  exportSheetRust,
+  exportBatchBilledRust,
+  exportSheetBilledRust,
+  orthoCheckUpdateRust,
+  orthoGetAppVersionRust,
   pickCharacterFolders,
   pickExportDirectory,
   pickExportPath,
   pickImageFiles,
+  platformGetBalanceRust,
+  platformGetPricingRust,
+  platformGetProfileRust,
+  platformLogoutRust,
   revealInFolderRust,
 } from "./lib/tauriBridge";
+import { AuthModal } from "./components/AuthModal";
+import { RechargeModal } from "./components/RechargeModal";
+import { UpdateModal } from "./components/UpdateModal";
+import { HelpManualModal } from "./components/HelpManualModal";
 import { CharacterBar } from "./components/CharacterBar";
 import { LeftSidebar } from "./components/LeftSidebar";
 import { CanvasEditor, CanvasEditorHandle } from "./components/CanvasEditor";
 import { RightInspector } from "./components/RightInspector";
 import { BusyStatus, LoadingOverlay } from "./components/LoadingOverlay";
 import {
+  BrandMark,
   IconAlert,
   IconAutoSort,
   IconCheckCircle,
@@ -367,14 +396,230 @@ export default function App() {
   const [batchExportProgress, setBatchExportProgress] = useState<string | null>(null);
   const [busyStatus, setBusyStatus] = useState<BusyStatus | null>(null);
   const [toast, setToast] = useState<{ kind: "info" | "error"; text: string } | null>(null);
-  const [exportDone, setExportDone] = useState<ExportResult | null>(null);
+  const [exportDone, setExportDone] = useState<
+    (ExportResult & { pointsCharged?: number; balanceAfter?: number }) | null
+  >(null);
   const [batchExportDone, setBatchExportDone] = useState<BatchExportSummary | null>(null);
   const [isDraggingOsFiles, setIsDraggingOsFiles] = useState(false);
+
+  // MovFlow 平台登录态、积分余额与模板定价
+  const [authChecked, setAuthChecked] = useState(false);
+  const [userProfile, setUserProfile] = useState<PlatformUserProfile | null>(null);
+  const [pricingMap, setPricingMap] = useState<Record<string, TemplatePriceItem>>({});
+  const [pricingLoaded, setPricingLoaded] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authReasonHint, setAuthReasonHint] = useState<string | null>(null);
+  const [rechargeModalOpen, setRechargeModalOpen] = useState(false);
+  const [rechargeRequiredPoints, setRechargeRequiredPoints] = useState<number | null>(null);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
+
+  // 客户端版本号、在线更新与使用手册状态
+  const [appVersion, setAppVersion] = useState("1.0.0");
+  const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
+  const [updateModalOpen, setUpdateModalOpen] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [helpModalOpen, setHelpModalOpen] = useState(false);
 
   const canvasRef = useRef<CanvasEditorHandle>(null);
 
   const showToast = useCallback((text: string, kind: "info" | "error" = "info") => {
     setToast({ text, kind });
+  }, []);
+
+  const userProfileRef = useRef<PlatformUserProfile | null>(null);
+  userProfileRef.current = userProfile;
+  const lastSyncAtRef = useRef<number>(0);
+  const syncInFlightRef = useRef<boolean>(false);
+
+  const refreshPricing = useCallback(async () => {
+    try {
+      const list = await platformGetPricingRust();
+      const nextMap: Record<string, TemplatePriceItem> = {};
+      for (const item of list) {
+        nextMap[item.templateId] = item;
+      }
+      setPricingMap((prev) => {
+        const prevKeys = Object.keys(prev);
+        const nextKeys = Object.keys(nextMap);
+        if (prevKeys.length === nextKeys.length) {
+          let same = true;
+          for (const k of nextKeys) {
+            const a = prev[k];
+            const b = nextMap[k];
+            if (
+              !a ||
+              a.points !== b.points ||
+              a.status !== b.status ||
+              a.sortOrder !== b.sortOrder ||
+              (a.isDefault ?? 0) !== (b.isDefault ?? 0) ||
+              a.templateName !== b.templateName
+            ) {
+              same = false;
+              break;
+            }
+          }
+          if (same) return prev;
+        }
+        return nextMap;
+      });
+      setPricingLoaded(true);
+    } catch {
+      // 网络离线时静默保留现有展示，导出时由后端强校验
+    }
+  }, []);
+
+  const refreshProfile = useCallback(async () => {
+    try {
+      const profile = await platformGetProfileRust();
+      setUserProfile(profile);
+      return profile;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const refreshBalanceSilent = useCallback(async () => {
+    if (!userProfileRef.current) return;
+    try {
+      const nextBalance = await platformGetBalanceRust();
+      if (nextBalance === null) return;
+      setUserProfile((prev) =>
+        prev && prev.pointsBalance !== nextBalance
+          ? { ...prev, pointsBalance: nextBalance }
+          : prev
+      );
+    } catch (err) {
+      if (String(err).startsWith("AUTH_REQUIRED:")) {
+        setUserProfile(null);
+      }
+      // 网络偶发抖动静默忽略，不打扰编辑
+    }
+  }, []);
+
+  const syncLatestSilent = useCallback(
+    async (minIntervalMs = 5000) => {
+      const now = Date.now();
+      if (syncInFlightRef.current || now - lastSyncAtRef.current < minIntervalMs) {
+        return;
+      }
+      syncInFlightRef.current = true;
+      lastSyncAtRef.current = now;
+      try {
+        await Promise.all([refreshPricing(), refreshBalanceSilent()]);
+      } finally {
+        syncInFlightRef.current = false;
+      }
+    },
+    [refreshPricing, refreshBalanceSilent]
+  );
+
+  useEffect(() => {
+    lastSyncAtRef.current = Date.now();
+    void Promise.all([refreshPricing(), refreshProfile()]).finally(() => {
+      setAuthChecked(true);
+    });
+    void orthoGetAppVersionRust()
+      .then((v) => setAppVersion(v))
+      .catch(() => {});
+  }, [refreshPricing, refreshProfile]);
+
+  const handleCheckUpdate = useCallback(
+    async (silent = false) => {
+      if (checkingUpdate) return;
+      setCheckingUpdate(true);
+      try {
+        const res = await orthoCheckUpdateRust();
+        setAppVersion(res.currentVersion);
+        if (res.hasUpdate) {
+          setUpdateInfo(res);
+          setUpdateModalOpen(true);
+        } else if (!silent) {
+          showToast(`当前已是最新版本 v${res.currentVersion}`);
+        }
+      } catch (err) {
+        if (!silent) {
+          showToast(`检查更新失败：${String(err)}`, "error");
+        }
+      } finally {
+        setCheckingUpdate(false);
+      }
+    },
+    [checkingUpdate, showToast]
+  );
+
+  // 启动 2.5 秒后静默检查一次在线更新
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void handleCheckUpdate(true);
+    }, 2500);
+    return () => window.clearTimeout(timer);
+    // 仅启动时执行一次
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // 无感自动同步：1) 切回窗口瞬间刷新（5s 节流） 2) 仅前台可见时每 15s 静默轮询（后台自动暂停）
+  useEffect(() => {
+    const onWindowActive = () => {
+      if (!document.hidden) {
+        void syncLatestSilent(5000);
+      }
+    };
+    window.addEventListener("focus", onWindowActive);
+    document.addEventListener("visibilitychange", onWindowActive);
+
+    let intervalId: number | null = null;
+    const jitterMs = Math.floor(Math.random() * 2000);
+    const startTimer = window.setTimeout(() => {
+      intervalId = window.setInterval(() => {
+        if (!document.hidden) {
+          void syncLatestSilent(10000);
+        }
+      }, 15000);
+    }, jitterMs);
+
+    return () => {
+      window.removeEventListener("focus", onWindowActive);
+      document.removeEventListener("visibilitychange", onWindowActive);
+      window.clearTimeout(startTimer);
+      if (intervalId !== null) window.clearInterval(intervalId);
+    };
+  }, [syncLatestSilent]);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const onDocPointerDown = (e: PointerEvent) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target as Node)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", onDocPointerDown);
+    return () => document.removeEventListener("pointerdown", onDocPointerDown);
+  }, [accountMenuOpen]);
+
+  useEffect(() => {
+    let unlisten: (() => void) | null = null;
+    void listen<{
+      current: number;
+      total: number;
+      characterName: string;
+      width: number;
+      height: number;
+    }>("ortho-batch-progress", (event) => {
+      const p = event.payload;
+      setBatchExportProgress(`批量导出 ${p.current}/${p.total}`);
+      setBusyStatus({
+        title: "正在批量导出角色成片",
+        detail: `${p.characterName} (${p.width} × ${p.height})`,
+        percent: Math.round(((p.current - 1) / Math.max(1, p.total)) * 100),
+        counter: `${p.current} / ${p.total}`,
+      });
+    }).then((fn) => {
+      unlisten = fn;
+    });
+    return () => {
+      if (unlisten) unlisten();
+    };
   }, []);
 
   useEffect(() => {
@@ -815,9 +1060,12 @@ export default function App() {
     setCharacters((prev) => prev.map((c) => (c.id === id ? { ...c, name } : c)));
   };
 
+  const userPickedTemplateRef = useRef(false);
+
   const handleSelectTemplate = (nextId: string) => {
     const nextTpl = SHEET_TEMPLATES.find((t) => t.id === nextId);
     if (!nextTpl || nextTpl.id === activeChar.templateId) return;
+    userPickedTemplateRef.current = true;
 
     // 保留用户手动选择的底色，并按版式 ID 自动保存/恢复该模板下的所有手动排版微调
     pushUndoSnapshot();
@@ -1309,6 +1557,23 @@ export default function App() {
       showToast("请至少放入 1 张照片再导出", "error");
       return;
     }
+    if (!userProfile) {
+      setAuthReasonHint("导出高清成片需先登录 MovFlow 账号");
+      setAuthModalOpen(true);
+      return;
+    }
+    const priceInfo = pricingMap[activeChar.templateId];
+    if (priceInfo && priceInfo.status !== 1) {
+      showToast(`模板「${template.name}」已在后台停用，请切换其他模板`, "error");
+      return;
+    }
+    const estCost = priceInfo ? priceInfo.points : null;
+    if (estCost !== null && estCost > 0 && userProfile.pointsBalance < estCost) {
+      setRechargeRequiredPoints(estCost);
+      setRechargeModalOpen(true);
+      return;
+    }
+
     const outputDim = computeOutputDimensions(template, globalSettings.longEdgePx, activeAspect);
     const defaultName = `${sanitizeFileName(activeChar.name)}_${outputDim.width}x${outputDim.height}`;
     const savePath = await pickExportPath(defaultName, globalSettings.exportFormat);
@@ -1323,15 +1588,35 @@ export default function App() {
           : "JPG 超清";
     setBusyStatus({
       title: `正在合成「${activeChar.name}」`,
-      detail: `${outputDim.width} × ${outputDim.height} · ${fmtLabel} 多核无损渲染中`,
+      detail: `${outputDim.width} × ${outputDim.height} · ${fmtLabel} 扣分核验与无损渲染中`,
       percent: null,
     });
     try {
       const { request } = buildExportRequestForChar(activeChar, savePath);
-      const result = await exportSheetRust(request);
-      setExportDone(result);
+      const billed = await exportSheetBilledRust(activeChar.templateId, request);
+      setUserProfile((prev) =>
+        prev ? { ...prev, pointsBalance: billed.balanceAfter } : prev
+      );
+      setExportDone({
+        ...billed.result,
+        pointsCharged: billed.pointsCharged,
+        balanceAfter: billed.balanceAfter,
+      });
     } catch (err) {
-      showToast(`导出失败：${String(err)}`, "error");
+      const msg = String(err);
+      if (msg.startsWith("AUTH_REQUIRED:")) {
+        setUserProfile(null);
+        setAuthReasonHint(msg.replace(/^AUTH_REQUIRED:/, "") || "登录态已失效，请重新登录");
+        setAuthModalOpen(true);
+      } else if (msg.startsWith("POINTS_NOT_ENOUGH:")) {
+        void Promise.all([refreshProfile(), refreshPricing()]);
+        setRechargeRequiredPoints(estCost);
+        setRechargeModalOpen(true);
+        showToast(msg.replace(/^POINTS_NOT_ENOUGH:/, ""), "error");
+      } else {
+        void Promise.all([refreshProfile(), refreshPricing()]);
+        showToast(`导出失败：${msg}`, "error");
+      }
     } finally {
       setExporting(false);
       setBusyStatus(null);
@@ -1343,56 +1628,90 @@ export default function App() {
       showToast("没有已填图的角色可导出", "error");
       return;
     }
+    if (!userProfile) {
+      setAuthReasonHint("批量导出高清成片需先登录 MovFlow 账号");
+      setAuthModalOpen(true);
+      return;
+    }
+
+    let estTotal = 0;
+    let hasAllPrices = true;
+    for (const ch of readyCharacters) {
+      const p = pricingMap[ch.templateId];
+      if (!p) {
+        hasAllPrices = false;
+      } else if (p.status !== 1) {
+        showToast(`角色「${ch.name}」所用模板已停用，请先更换模板`, "error");
+        return;
+      } else {
+        estTotal += p.points;
+      }
+    }
+    if (hasAllPrices && estTotal > 0 && userProfile.pointsBalance < estTotal) {
+      setRechargeRequiredPoints(estTotal);
+      setRechargeModalOpen(true);
+      return;
+    }
+
     const outDir = await pickExportDirectory();
     if (!outDir) return;
 
     setExporting(true);
-    const startAll = performance.now();
-    const exportedItems: BatchExportSummary["items"] = [];
     const usedNames = new Map<string, number>();
+    const batchItems: BatchExportItemInput[] = readyCharacters.map((ch) => {
+      const tpl = SHEET_TEMPLATES.find((t) => t.id === ch.templateId) || SHEET_TEMPLATES[0];
+      const aspect = resolveAspectRatio(tpl, ch);
+      const dim = computeOutputDimensions(tpl, globalSettings.longEdgePx, aspect);
+      const base = sanitizeFileName(ch.name);
+      const dupCount = usedNames.get(base) || 0;
+      usedNames.set(base, dupCount + 1);
+      const suffix = dupCount > 0 ? `_${dupCount + 1}` : "";
+      const fileName = `${base}${suffix}_${dim.width}x${dim.height}.${globalSettings.exportFormat}`;
+      const sep = outDir.includes("\\") ? "\\" : "/";
+      const outPath = `${outDir.replace(/[\\/]+$/, "")}${sep}${fileName}`;
+      const { request } = buildExportRequestForChar(ch, outPath);
+      return {
+        characterName: ch.name,
+        templateId: ch.templateId,
+        request,
+      };
+    });
+
+    setBatchExportProgress(`准备批量导出 (${batchItems.length})`);
+    setBusyStatus({
+      title: "正在核验积分并批量导出",
+      detail: `共 ${batchItems.length} 个角色，按各自模板单价一次性计费`,
+      percent: 0,
+      counter: `0 / ${batchItems.length}`,
+    });
 
     try {
-      for (let i = 0; i < readyCharacters.length; i++) {
-        const ch = readyCharacters[i];
-        const tpl = SHEET_TEMPLATES.find((t) => t.id === ch.templateId) || SHEET_TEMPLATES[0];
-        const aspect = resolveAspectRatio(tpl, ch);
-        const dim = computeOutputDimensions(tpl, globalSettings.longEdgePx, aspect);
-
-        setBatchExportProgress(`批量导出 ${i + 1}/${readyCharacters.length}`);
-        setBusyStatus({
-          title: "正在批量导出角色成片",
-          detail: `${ch.name} (${dim.width} × ${dim.height})`,
-          percent: Math.round((i / readyCharacters.length) * 100),
-          counter: `${i + 1} / ${readyCharacters.length}`,
-        });
-
-        const base = sanitizeFileName(ch.name);
-        const dupCount = usedNames.get(base) || 0;
-        usedNames.set(base, dupCount + 1);
-        const suffix = dupCount > 0 ? `_${dupCount + 1}` : "";
-        const fileName = `${base}${suffix}_${dim.width}x${dim.height}.${globalSettings.exportFormat}`;
-        const sep = outDir.includes("\\") ? "\\" : "/";
-        const outPath = `${outDir.replace(/[\\/]+$/, "")}${sep}${fileName}`;
-
-        const { request } = buildExportRequestForChar(ch, outPath);
-        const res = await exportSheetRust(request);
-        exportedItems.push({ characterName: ch.name, result: res });
-
-        setBusyStatus({
-          title: "正在批量导出角色成片",
-          detail: `已完成：${ch.name}`,
-          percent: Math.round(((i + 1) / readyCharacters.length) * 100),
-          counter: `${i + 1} / ${readyCharacters.length}`,
-        });
-      }
-
+      const billedBatch = await exportBatchBilledRust(batchItems);
+      setUserProfile((prev) =>
+        prev ? { ...prev, pointsBalance: billedBatch.balanceAfter } : prev
+      );
       setBatchExportDone({
         outputDir: outDir,
-        items: exportedItems,
-        totalElapsedMs: Math.round(performance.now() - startAll),
+        items: billedBatch.items,
+        totalElapsedMs: billedBatch.totalElapsedMs,
+        pointsCharged: billedBatch.pointsCharged,
+        balanceAfter: billedBatch.balanceAfter,
       });
     } catch (err) {
-      showToast(`批量导出中途失败：${String(err)}`, "error");
+      const msg = String(err);
+      if (msg.startsWith("AUTH_REQUIRED:")) {
+        setUserProfile(null);
+        setAuthReasonHint(msg.replace(/^AUTH_REQUIRED:/, "") || "登录态已失效，请重新登录");
+        setAuthModalOpen(true);
+      } else if (msg.startsWith("POINTS_NOT_ENOUGH:")) {
+        void Promise.all([refreshProfile(), refreshPricing()]);
+        setRechargeRequiredPoints(hasAllPrices ? estTotal : null);
+        setRechargeModalOpen(true);
+        showToast(msg.replace(/^POINTS_NOT_ENOUGH:/, ""), "error");
+      } else {
+        void Promise.all([refreshProfile(), refreshPricing()]);
+        showToast(`批量导出失败：${msg}`, "error");
+      }
     } finally {
       setBatchExportProgress(null);
       setExporting(false);
@@ -1400,7 +1719,106 @@ export default function App() {
     }
   };
 
-  const hasActiveModal = Boolean(confirmDialog || exportDone || batchExportDone);
+  // 已从后端拉取到定价后，只展示已启用模板并按后台 sortOrder 排序
+  const visibleTemplates = useMemo(() => {
+    if (!pricingLoaded) return SHEET_TEMPLATES;
+    return SHEET_TEMPLATES.filter((t) => pricingMap[t.id]?.status === 1).sort(
+      (a, b) => (pricingMap[a.id]?.sortOrder ?? 999) - (pricingMap[b.id]?.sortOrder ?? 999)
+    );
+  }, [pricingLoaded, pricingMap]);
+
+  // 后台配置的默认选中模板（未配置时自动回退到排序第一的启用模板）
+  const defaultTemplate = useMemo(() => {
+    if (pricingLoaded) {
+      const explicit = visibleTemplates.find((t) => pricingMap[t.id]?.isDefault === 1);
+      if (explicit) return explicit;
+    }
+    return visibleTemplates[0] || SHEET_TEMPLATES[0];
+  }, [pricingLoaded, visibleTemplates, pricingMap]);
+
+  // 首次同步到后台配置（或后台切换默认模板）时，若用户尚未导入素材也未手动切换过模板，自动切换为后台默认模板
+  useEffect(() => {
+    if (!pricingLoaded || userPickedTemplateRef.current) return;
+    if (characters.length !== 1) return;
+    const onlyChar = characters[0];
+    if (Object.keys(onlyChar.assetsMap).length > 0) return;
+    if (onlyChar.templateId === defaultTemplate.id) return;
+
+    setCharacters([
+      {
+        ...onlyChar,
+        templateId: defaultTemplate.id,
+        slots: createDefaultSlotsForTemplate(defaultTemplate),
+        selectedSlotId: defaultTemplate.slots[0]?.id ?? null,
+        selectedBlurId: null,
+      },
+    ]);
+    setGlobalSettings((prev) => ({
+      ...prev,
+      backgroundColorHex: defaultTemplate.defaultBgHex,
+    }));
+  }, [pricingLoaded, defaultTemplate, characters]);
+
+  // 若当前角色所用模板已被后台禁用，自动切到后台默认模板（或第一个可用模板）并保留已有素材重排
+  useEffect(() => {
+    if (!pricingLoaded || visibleTemplates.length === 0) return;
+    if (visibleTemplates.some((t) => t.id === activeChar.templateId)) return;
+    const fallback = defaultTemplate;
+    setCharacters((prev) =>
+      prev.map((ch) => {
+        if (visibleTemplates.some((t) => t.id === ch.templateId)) return ch;
+        const aspect = resolveAspectRatio(fallback, ch);
+        const assetsListForChar = Object.values(ch.assetsMap);
+        const nextSlots =
+          assetsListForChar.length > 0
+            ? buildMatchedSlotsForCharacter(ch.assetsMap, fallback, aspect).slots
+            : createDefaultSlotsForTemplate(fallback);
+        return {
+          ...ch,
+          templateId: fallback.id,
+          slots: nextSlots,
+          selectedSlotId: fallback.slots[0]?.id ?? null,
+          selectedBlurId: null,
+        };
+      })
+    );
+  }, [pricingLoaded, visibleTemplates, defaultTemplate, activeChar.templateId]);
+
+  const currentTemplatePoints = useMemo(() => {
+    const p = pricingMap[activeChar.templateId];
+    return p ? p.points : null;
+  }, [pricingMap, activeChar.templateId]);
+
+  const batchTotalPoints = useMemo(() => {
+    if (readyCharacters.length === 0) return null;
+    let sum = 0;
+    for (const ch of readyCharacters) {
+      const p = pricingMap[ch.templateId];
+      if (!p) return null;
+      sum += p.points;
+    }
+    return sum;
+  }, [pricingMap, readyCharacters]);
+
+  const handleLogout = async () => {
+    setAccountMenuOpen(false);
+    await platformLogoutRust();
+    setUserProfile(null);
+    showToast("已退出 MovFlow 账号");
+  };
+
+  const isAuthGateActive = !authChecked || !userProfile;
+
+  const hasActiveModal = Boolean(
+    isAuthGateActive ||
+      confirmDialog ||
+      exportDone ||
+      batchExportDone ||
+      authModalOpen ||
+      rechargeModalOpen ||
+      updateModalOpen ||
+      helpModalOpen
+  );
 
   // 模态弹窗打开时记住触发元素并锁死焦点在弹窗内；关闭后自动把焦点还给触发按钮
   const prevModalOpenRef = useRef(false);
@@ -1423,9 +1841,20 @@ export default function App() {
       if (hasActiveModal) {
         if (e.key === "Escape") {
           e.preventDefault();
+          if (updateModalOpen && updateInfo?.forceUpdate) {
+            return;
+          }
+          if (isAuthGateActive) {
+            setUpdateModalOpen(false);
+            return;
+          }
           setConfirmDialog(null);
           setExportDone(null);
           setBatchExportDone(null);
+          setAuthModalOpen(false);
+          setRechargeModalOpen(false);
+          setUpdateModalOpen(false);
+          setHelpModalOpen(false);
           return;
         }
         if (e.key === "Tab") {
@@ -1508,6 +1937,52 @@ export default function App() {
     (s) => s.role === "fullbody" && !s.isBackView && activeChar.slots[s.id]?.blurEnabled
   );
 
+  // 启动校验中：展示极简暗黑启动屏，避免闪出主界面
+  if (!authChecked) {
+    return (
+      <div className="h-screen w-screen studio-stage-bg flex flex-col items-center justify-center gap-3 text-[#f2f2f3]">
+        <div className="w-14 h-14 rounded-[16px] bg-gradient-to-b from-[#26262b] to-[#17171a] border border-white/[0.12] shadow-[0_12px_28px_rgba(0,0,0,0.55)] flex items-center justify-center">
+          <BrandMark className="w-10 h-10" />
+        </div>
+        <div className="flex items-center gap-2 text-[12px] text-[#8e8e96]">
+          <IconSpinner className="w-3.5 h-3.5 text-[#E59A3C]" />
+          <span>正在连接 MovFlow 账号...</span>
+        </div>
+      </div>
+    );
+  }
+
+  // 未登录门禁：不渲染主工作区，必须完成登录后进入（允许弹出在线更新弹窗）
+  if (!userProfile) {
+    return (
+      <div className="h-screen w-screen studio-stage-bg text-[#f2f2f3] overflow-hidden">
+        <AuthModal
+          open={true}
+          standalone={true}
+          appVersion={appVersion}
+          reasonHint={authReasonHint}
+          onClose={() => {}}
+          onLoggedIn={(profile) => {
+            setUserProfile(profile);
+            setAuthModalOpen(false);
+            setAuthReasonHint(null);
+            void refreshPricing();
+            showToast(`欢迎回来，${profile.nickName}（当前 ${profile.pointsBalance} 积分）`);
+          }}
+        />
+        <UpdateModal
+          open={updateModalOpen}
+          updateInfo={updateInfo}
+          onClose={() => {
+            if (!updateInfo?.forceUpdate) {
+              setUpdateModalOpen(false);
+            }
+          }}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="h-screen w-screen flex flex-col bg-[#121213] text-[#f2f2f3] overflow-hidden">
       {/* 主工作区：模态框打开时加 inert 彻底隔绝背景焦点与点击 */}
@@ -1516,8 +1991,8 @@ export default function App() {
         aria-hidden={hasActiveModal}
         inert={hasActiveModal}
       >
-        {/* 顶部单行工具栏：保持操作栏居中，画格进度移至画布状态条 */}
-        <header className="h-[46px] shrink-0 px-4 bg-[#19191b] border-b border-[#2a2a2e] flex items-center justify-center">
+        {/* 顶部单行工具栏：中间画布工具 + 右侧 MovFlow 账号与积分区（z-40 确保下拉菜单浮于下方工作区之上） */}
+        <header className="relative z-40 h-[46px] shrink-0 px-4 bg-[#19191b] border-b border-[#2a2a2e] flex items-center justify-center">
           <nav className="flex items-center gap-1" aria-label="画布工具">
             {/* 整合下拉导入菜单 */}
             <div ref={importMenuRef} className="relative">
@@ -1637,6 +2112,215 @@ export default function App() {
               <IconTrash className="w-4 h-4" />
             </button>
           </nav>
+
+          {/* 右侧 MovFlow 账号与积分状态 */}
+          <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2">
+            {userProfile ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRechargeRequiredPoints(null);
+                    setRechargeModalOpen(true);
+                  }}
+                  className="group h-8 pl-2.5 pr-1.5 rounded-full bg-white/[0.04] hover:bg-white/[0.075] border border-white/[0.09] hover:border-[#E59A3C]/45 text-[12px] text-[#f4f4f5] font-medium flex items-center gap-2 tabular-nums transition-all duration-150"
+                  title="点击充值 MovFlow 积分"
+                >
+                  <span className="flex items-center gap-1.5 text-[#f5c27b]">
+                    <Coins className="w-3.5 h-3.5 text-[#E59A3C]" />
+                    <span>{userProfile.pointsBalance.toLocaleString()}</span>
+                  </span>
+                  <span className="h-5 px-2 rounded-full bg-gradient-to-b from-[#f0aa4c] to-[#d9892a] text-[#121214] text-[11px] font-semibold flex items-center">
+                    充值
+                  </span>
+                </button>
+
+                <div ref={accountMenuRef} className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setAccountMenuOpen((v) => !v)}
+                    className={`h-8 pl-1.5 pr-2.5 rounded-full border text-[12px] text-[#e4e4e7] flex items-center gap-2 max-w-[152px] transition-all duration-150 ${
+                      accountMenuOpen
+                        ? "bg-white/[0.1] border-white/[0.18]"
+                        : "bg-white/[0.04] hover:bg-white/[0.08] border-white/[0.08]"
+                    }`}
+                  >
+                    <span className="w-5 h-5 rounded-full bg-gradient-to-br from-[#f0aa4c] to-[#b96d1a] text-[#121214] text-[11px] font-bold flex items-center justify-center shrink-0">
+                      {(userProfile.nickName || "U").slice(0, 1).toUpperCase()}
+                    </span>
+                    <span className="truncate font-medium">{userProfile.nickName}</span>
+                    <IconChevronDown
+                      className={`w-3 h-3 text-[#8e8e96] shrink-0 transition-transform duration-150 ${
+                        accountMenuOpen ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+
+                  {accountMenuOpen && (
+                    <div className="absolute right-0 top-full mt-2 w-[224px] rounded-[14px] studio-modal-card overflow-hidden z-50">
+                      {/* 顶部个人信息行：左头像昵称 + 右会员徽章/刷新 */}
+                      <div className="px-3.5 py-3 flex items-center justify-between gap-2.5 border-b border-white/[0.07]">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#f0aa4c] to-[#b96d1a] text-[#121214] text-[13px] font-bold flex items-center justify-center shrink-0 shadow-[0_4px_12px_rgba(229,154,60,0.28)]">
+                            {(userProfile.nickName || "U").slice(0, 1).toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-[13px] font-semibold text-white truncate leading-tight">
+                              {userProfile.nickName}
+                            </div>
+                            <div className="text-[11px] text-[#7c7c85] truncate mt-0.5 tabular-nums">
+                              {userProfile.phone
+                                ? userProfile.phone.replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2")
+                                : userProfile.email || `ID ${userProfile.userId}`}
+                            </div>
+                          </div>
+                        </div>
+
+                        {userProfile.isMember > 0 && userProfile.levelName ? (
+                          <span className="shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[#E59A3C]/16 border border-[#E59A3C]/30 text-[#f5c27b] text-[10px] font-medium">
+                            <Crown className="w-2.5 h-2.5" />
+                            {userProfile.levelName}
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            title="刷新余额与定价"
+                            onClick={async () => {
+                              await Promise.all([refreshProfile(), refreshPricing()]);
+                              showToast("已刷新积分余额与模板定价");
+                            }}
+                            className="w-7 h-7 rounded-[8px] text-[#8e8e96] hover:text-white hover:bg-white/[0.08] flex items-center justify-center shrink-0 transition-colors"
+                          >
+                            <RefreshCw className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+
+                      {/* 中段操作行：每行左右两端对齐，消除右侧留白 */}
+                      <div className="p-1.5 space-y-0.5 border-b border-white/[0.07]">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAccountMenuOpen(false);
+                            setRechargeRequiredPoints(null);
+                            setRechargeModalOpen(true);
+                          }}
+                          className="w-full px-2.5 py-2 rounded-[9px] hover:bg-white/[0.06] flex items-center justify-between gap-2 transition-colors group"
+                        >
+                          <span className="flex items-center gap-2 text-[12px] text-[#e4e4e7] group-hover:text-white">
+                            <Coins className="w-3.5 h-3.5 text-[#E59A3C]" />
+                            <span>积分充值</span>
+                          </span>
+                          <span className="flex items-center gap-1 text-[12px] font-semibold text-[#f5c27b] tabular-nums">
+                            <span>{userProfile.pointsBalance.toLocaleString()}</span>
+                            <ChevronRight className="w-3.5 h-3.5 text-[#7c7c85] group-hover:text-[#f5c27b] transition-colors" />
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            setAccountMenuOpen(false);
+                            await Promise.all([refreshProfile(), refreshPricing()]);
+                            showToast("已刷新积分余额与模板定价");
+                          }}
+                          className="w-full px-2.5 py-2 rounded-[9px] hover:bg-white/[0.06] flex items-center justify-between gap-2 transition-colors group"
+                        >
+                          <span className="flex items-center gap-2 text-[12px] text-[#d4d4d8] group-hover:text-white">
+                            <RefreshCw className="w-3.5 h-3.5 text-[#8e8e96] group-hover:text-white transition-colors" />
+                            <span>同步余额与定价</span>
+                          </span>
+                          <span className="text-[11px] text-[#6f6f78] group-hover:text-[#a1a1aa]">
+                            刷新
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAccountMenuOpen(false);
+                            setHelpModalOpen(true);
+                          }}
+                          className="w-full px-2.5 py-2 rounded-[9px] hover:bg-white/[0.06] flex items-center justify-between gap-2 transition-colors group"
+                        >
+                          <span className="flex items-center gap-2 text-[12px] text-[#d4d4d8] group-hover:text-white">
+                            <BookOpen className="w-3.5 h-3.5 text-[#8e8e96] group-hover:text-white transition-colors" />
+                            <span>使用手册</span>
+                          </span>
+                          <ChevronRight className="w-3.5 h-3.5 text-[#6f6f78] group-hover:text-[#a1a1aa]" />
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={checkingUpdate}
+                          onClick={() => {
+                            setAccountMenuOpen(false);
+                            if (updateInfo?.hasUpdate) {
+                              setUpdateModalOpen(true);
+                            } else {
+                              void handleCheckUpdate(false);
+                            }
+                          }}
+                          className="w-full px-2.5 py-2 rounded-[9px] hover:bg-white/[0.06] disabled:opacity-50 flex items-center justify-between gap-2 transition-colors group"
+                        >
+                          <span className="flex items-center gap-2 text-[12px] text-[#d4d4d8] group-hover:text-white">
+                            <Download className="w-3.5 h-3.5 text-[#8e8e96] group-hover:text-white transition-colors" />
+                            <span>检查更新</span>
+                          </span>
+                          {updateInfo?.hasUpdate ? (
+                            <span className="px-1.5 py-0.5 rounded-full bg-[#E59A3C]/20 text-[#f5c27b] text-[10px] font-semibold tabular-nums">
+                              v{updateInfo.latestVersion}
+                            </span>
+                          ) : (
+                            <span className="text-[11px] text-[#6f6f78] tabular-nums">
+                              v{appVersion}
+                            </span>
+                          )}
+                        </button>
+                      </div>
+
+                      {/* 底部栏（参照 p2：左快捷图标 + 右退出登录，完全对称） */}
+                      <div className="px-2.5 py-2 bg-white/[0.015] flex items-center justify-between">
+                        <button
+                          type="button"
+                          title="访问 MovFlow 官网个人中心"
+                          onClick={() => {
+                            setAccountMenuOpen(false);
+                            void openUrl("https://movflow.tv/uc/points");
+                          }}
+                          className="h-7 px-2 rounded-[7px] text-[11px] text-[#8e8e96] hover:text-white hover:bg-white/[0.07] flex items-center gap-1.5 transition-colors"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          <span>官网账单</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={handleLogout}
+                          className="h-7 px-2.5 rounded-[7px] text-[12px] text-[#a1a1aa] hover:text-[#f87171] hover:bg-[#e56b6f]/12 flex items-center gap-1.5 transition-colors"
+                        >
+                          <LogOut className="w-3.5 h-3.5" />
+                          <span>退出登录</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthReasonHint(null);
+                  setAuthModalOpen(true);
+                }}
+                className="h-8 px-3.5 rounded-full bg-gradient-to-b from-[#f0aa4c] to-[#d9892a] hover:from-[#f5b45c] hover:to-[#e09334] text-[#121214] text-[12px] font-semibold flex items-center gap-1.5 shadow-[0_4px_14px_rgba(229,154,60,0.28)] transition-all"
+              >
+                <User className="w-3.5 h-3.5" />
+                <span>登录 / 注册</span>
+              </button>
+            )}
+          </div>
         </header>
 
         {/* 多角色文档标签栏 */}
@@ -1656,8 +2340,9 @@ export default function App() {
         <main className="flex-1 flex min-h-0 overflow-hidden relative">
           <LeftSidebar
             width={leftWidth}
-            templates={SHEET_TEMPLATES}
+            templates={visibleTemplates}
             currentTemplateId={activeChar.templateId}
+            pricingMap={pricingMap}
             assets={assetsList}
             selectedSlotId={activeChar.selectedSlotId}
             loadingAssets={loadingAssets}
@@ -1729,6 +2414,9 @@ export default function App() {
             settings={settings}
             filledCount={filledCount}
             readyCharacterCount={readyCharacters.length}
+            currentTemplatePoints={currentTemplatePoints}
+            batchTotalPoints={batchTotalPoints}
+            isLoggedIn={Boolean(userProfile)}
             exporting={exporting}
             batchExportProgress={batchExportProgress}
             onBeginEditAction={pushUndoSnapshot}
@@ -1871,6 +2559,14 @@ export default function App() {
                   {(exportDone.fileSizeBytes / (1024 * 1024)).toFixed(2)} MB
                 </span>
               </div>
+              {exportDone.pointsCharged !== undefined && (
+                <div className="flex justify-between">
+                  <span className="text-[#a1a1aa]">积分消耗</span>
+                  <span className="text-[#E59A3C]">
+                    -{exportDone.pointsCharged} 积分（剩余 {exportDone.balanceAfter ?? "-"} 积分）
+                  </span>
+                </div>
+              )}
               <div className="pt-1.5 text-[#8e8e96] break-all">{exportDone.outputPath}</div>
             </div>
 
@@ -1916,6 +2612,12 @@ export default function App() {
                   </h4>
                   <p className="text-[12px] text-[#a1a1aa] mt-0.5 tabular-nums">
                     总耗时 {(batchExportDone.totalElapsedMs / 1000).toFixed(2)} 秒
+                    {batchExportDone.pointsCharged !== undefined && (
+                      <span className="ml-2 text-[#E59A3C]">
+                        · 共消耗 {batchExportDone.pointsCharged} 积分（剩余{" "}
+                        {batchExportDone.balanceAfter ?? "-"} 积分）
+                      </span>
+                    )}
                   </p>
                 </div>
               </div>
@@ -1965,6 +2667,58 @@ export default function App() {
           </div>
         </div>
       )}
+      {/* MovFlow 登录 / 注册弹窗 */}
+      <AuthModal
+        open={authModalOpen}
+        reasonHint={authReasonHint}
+        onClose={() => {
+          setAuthModalOpen(false);
+          setAuthReasonHint(null);
+        }}
+        onLoggedIn={(profile) => {
+          setUserProfile(profile);
+          setAuthModalOpen(false);
+          setAuthReasonHint(null);
+          void refreshPricing();
+          showToast(`欢迎回来，${profile.nickName}（当前 ${profile.pointsBalance} 积分）`);
+        }}
+      />
+
+      {/* MovFlow 积分充值二维码弹窗 */}
+      <RechargeModal
+        open={rechargeModalOpen}
+        currentBalance={userProfile?.pointsBalance ?? 0}
+        requiredPoints={rechargeRequiredPoints}
+        onClose={() => {
+          setRechargeModalOpen(false);
+          setRechargeRequiredPoints(null);
+        }}
+        onPaidSuccess={async () => {
+          await refreshProfile();
+          showToast("充值成功，积分已实时到账");
+        }}
+      />
+
+      {/* 在线更新弹窗 */}
+      <UpdateModal
+        open={updateModalOpen}
+        updateInfo={updateInfo}
+        onClose={() => {
+          if (!updateInfo?.forceUpdate) {
+            setUpdateModalOpen(false);
+          }
+        }}
+      />
+
+      {/* 产品使用手册弹窗 */}
+      <HelpManualModal
+        open={helpModalOpen}
+        appVersion={appVersion}
+        modKeyLabel={MOD_KEY_LABEL}
+        templates={visibleTemplates}
+        pricingMap={pricingMap}
+        onClose={() => setHelpModalOpen(false)}
+      />
     </div>
   );
 }

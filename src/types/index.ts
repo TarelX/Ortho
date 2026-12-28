@@ -180,4 +180,114 @@ export interface BatchExportSummary {
     result: ExportResult;
   }>;
   totalElapsedMs: number;
+  pointsCharged?: number;
+  balanceAfter?: number;
+}
+
+// ==================== MovFlow 平台账号与计费类型 ====================
+
+export interface PlatformConfig {
+  hasToken: boolean;
+}
+
+export interface CaptchaImageRes {
+  imageCodeId: string;
+  image: string;
+}
+
+export interface PlatformUserProfile {
+  userId: string;
+  phone: string | null;
+  email: string | null;
+  nickName: string;
+  avatar: string | null;
+  isMember: number;
+  levelName: string | null;
+  pointsBalance: number;
+}
+
+export interface TemplatePriceItem {
+  id: string;
+  templateId: string;
+  templateName: string;
+  description: string | null;
+  points: number;
+  sortOrder: number;
+  isDefault?: number;
+  status: number;
+}
+
+export interface RechargeTier {
+  id: string;
+  amount: number;
+  points: number;
+  bonusPoints: number;
+  tag: string | null;
+  sortOrder: number | null;
+  status: number | null;
+}
+
+export interface RechargeListRes {
+  configList: RechargeTier[];
+  customPrice: number | null;
+  customPoints: number | null;
+}
+
+export interface RechargeOrderRes {
+  orderNo: string;
+  payAmount: number;
+  counterUrl: string;
+  tradeNo: string | null;
+  expireTime: number | null;
+}
+
+export interface OrderStatusRes {
+  orderNo: string;
+  payStatus: number;
+  payAmount: number | null;
+  points: number | null;
+  bonusPoints: number | null;
+}
+
+export interface BilledExportResult {
+  result: ExportResult;
+  pointsCharged: number;
+  balanceAfter: number;
+  requestId: string;
+}
+
+export interface BatchExportItemInput {
+  characterName: string;
+  templateId: string;
+  request: ExportRequest;
+}
+
+export interface BilledBatchExportResult {
+  items: Array<{
+    characterName: string;
+    result: ExportResult;
+  }>;
+  totalElapsedMs: number;
+  pointsCharged: number;
+  balanceAfter: number;
+  requestId: string;
+}
+
+// ==================== 在线更新类型 ====================
+
+export interface UpdateCheckResult {
+  hasUpdate: boolean;
+  currentVersion: string;
+  latestVersion: string | null;
+  notes: string | null;
+  pubDate: string | null;
+  forceUpdate: boolean;
+  downloadUrl: string | null;
+}
+
+export interface UpdateProgressEvent {
+  downloadedBytes: number;
+  totalBytes: number | null;
+  percent: number | null;
+  phase: "downloading" | "installing";
 }

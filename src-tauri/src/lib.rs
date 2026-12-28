@@ -1,10 +1,12 @@
 mod composer;
 mod models;
+mod platform;
 mod pose_ai;
 mod psd_writer;
+mod updater;
 mod vision;
 
-use models::{AnalyzedImage, ExportRequest, ExportResult};
+use models::AnalyzedImage;
 use rayon::prelude::*;
 use std::path::Path;
 
@@ -78,13 +80,6 @@ async fn analyze_images(paths: Vec<String>) -> Result<Vec<AnalyzedImage>, String
 }
 
 #[tauri::command]
-async fn export_sheet(request: ExportRequest) -> Result<ExportResult, String> {
-    tauri::async_runtime::spawn_blocking(move || composer::export_sheet(request))
-        .await
-        .map_err(|e| format!("后台导出任务异常: {}", e))?
-}
-
-#[tauri::command]
 fn reveal_in_folder(path: String) -> Result<(), String> {
     #[cfg(target_os = "windows")]
     {
@@ -118,11 +113,31 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .invoke_handler(tauri::generate_handler![
             expand_image_paths,
             analyze_images,
-            export_sheet,
-            reveal_in_folder
+            reveal_in_folder,
+            platform::platform_get_config,
+            platform::platform_get_captcha,
+            platform::platform_send_login_sms,
+            platform::platform_login_sms,
+            platform::platform_login_password,
+            platform::platform_logout,
+            platform::platform_get_profile,
+            platform::platform_get_balance,
+            platform::platform_get_pricing,
+            platform::platform_get_recharge_list,
+            platform::platform_create_recharge_order,
+            platform::platform_query_order_status,
+            platform::platform_open_cashier_window,
+            platform::platform_close_cashier_window,
+            platform::export_sheet_billed,
+            platform::export_batch_billed,
+            updater::ortho_get_app_version,
+            updater::ortho_check_update,
+            updater::ortho_install_update
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

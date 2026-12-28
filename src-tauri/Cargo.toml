@@ -1,6 +1,6 @@
 [package]
 name = "ps-sst"
-version = "0.0.1"
+version = "1.0.1"
 description = "无损角色三视图与设定板一键合成桌面工具"
 authors = ["ps-sst"]
 edition = "2021"
@@ -17,6 +17,9 @@ tauri = { version = "2", features = ["protocol-asset"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
 tauri-plugin-opener = "2"
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
+semver = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "bmp", "tiff"] }
@@ -26,6 +29,9 @@ base64 = "0.22"
 kamadak-exif = "0.5"
 thiserror = "2"
 ort = { version = "2.0.0-rc.10", features = ["download-binaries"] }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
+uuid = { version = "1", features = ["v4"] }
 
 [profile.dev.package."*"]
 opt-level = 3

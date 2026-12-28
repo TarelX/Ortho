@@ -71,7 +71,7 @@ export const LoadingOverlay: React.FC<Props> = ({ status }) => {
                   strokeLinecap="round"
                 />
               </svg>
-              <span className="absolute text-[11px] font-medium text-[#f2f2f3] tabular-nums">
+              <span className="absolute inset-0 flex items-center justify-center text-[11px] font-medium text-[#f2f2f3] leading-none tabular-nums">
                 {pct}%
               </span>
             </>

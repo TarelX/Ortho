@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { AnalyzedImage, SheetTemplate } from "../types";
+import { AnalyzedImage, SheetTemplate, TemplatePriceItem } from "../types";
 import { TemplateThumb } from "./TemplateThumb";
 import { formatAssetPoseBadge } from "../lib/smartAssign";
 import {
@@ -17,6 +17,7 @@ interface Props {
   width: number;
   templates: SheetTemplate[];
   currentTemplateId: string;
+  pricingMap: Record<string, TemplatePriceItem>;
   assets: AnalyzedImage[];
   selectedSlotId: string | null;
   loadingAssets: boolean;
@@ -33,6 +34,7 @@ export const LeftSidebar: React.FC<Props> = ({
   width,
   templates,
   currentTemplateId,
+  pricingMap,
   assets,
   selectedSlotId,
   loadingAssets,
@@ -79,8 +81,21 @@ export const LeftSidebar: React.FC<Props> = ({
 
       {tab === "templates" ? (
         <div className="flex-1 overflow-y-auto p-3 space-y-2">
+          {templates.length === 0 && (
+            <div className="py-10 px-3 text-center text-[12px] text-[#7c7c85]">
+              当前暂无可用的版式模板
+            </div>
+          )}
           {templates.map((tpl) => {
             const active = tpl.id === currentTemplateId;
+            const priceItem = pricingMap[tpl.id];
+            const priceLabel = priceItem
+              ? priceItem.status !== 1
+                ? "已停用"
+                : priceItem.points <= 0
+                  ? "免费"
+                  : `${priceItem.points} 积分`
+              : null;
             return (
               <button
                 key={tpl.id}
@@ -91,18 +106,35 @@ export const LeftSidebar: React.FC<Props> = ({
                   }`}
               >
                 <TemplateThumb template={tpl} active={active} />
-                <div className="mt-2 flex items-baseline justify-between gap-2">
+                <div className="mt-2.5 flex items-baseline justify-between gap-2">
                   <span
                     className={`text-[13px] font-semibold truncate ${active ? "text-[#f2f2f3]" : "text-[#e4e4e7]"
                       }`}
                   >
                     {tpl.name}
                   </span>
-                  <span className="shrink-0 text-[12px] text-[#a1a1aa] tabular-nums">
+                  <span className="shrink-0 text-[11px] text-[#8e8e96] tabular-nums">
                     {tpl.badge}
                   </span>
                 </div>
-                <p className="mt-0.5 text-[12px] text-[#8e8e96] truncate">{tpl.description}</p>
+                <div className="mt-1 flex items-center justify-between gap-2">
+                  <p className="text-[11.5px] text-[#7c7c85] truncate">{tpl.description}</p>
+                  {priceLabel && (
+                    <span
+                      className={`shrink-0 px-1.5 py-0.5 rounded-[5px] text-[10.5px] font-medium leading-none tabular-nums ${
+                        priceItem?.status !== 1
+                          ? "bg-white/[0.06] text-[#8e8e96]"
+                          : (priceItem?.points ?? 0) <= 0
+                            ? "bg-[#4ade80]/14 text-[#4ade80] border border-[#4ade80]/25"
+                            : active
+                              ? "bg-[#E59A3C]/20 text-[#f5c27b] border border-[#E59A3C]/35"
+                              : "bg-[#E59A3C]/10 text-[#d89a4a] border border-[#E59A3C]/20"
+                      }`}
+                    >
+                      {priceLabel}
+                    </span>
+                  )}
+                </div>
               </button>
             );
           })}

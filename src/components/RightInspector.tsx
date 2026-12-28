@@ -40,6 +40,9 @@ interface Props {
   settings: CanvasSettings;
   filledCount: number;
   readyCharacterCount: number;
+  currentTemplatePoints: number | null;
+  batchTotalPoints: number | null;
+  isLoggedIn: boolean;
   exporting: boolean;
   batchExportProgress: string | null;
   onBeginEditAction: () => void;
@@ -75,6 +78,9 @@ export const RightInspector: React.FC<Props> = ({
   settings,
   filledCount,
   readyCharacterCount,
+  currentTemplatePoints,
+  batchTotalPoints,
+  isLoggedIn,
   exporting,
   batchExportProgress,
   onBeginEditAction,
@@ -681,7 +687,13 @@ export const RightInspector: React.FC<Props> = ({
           <span>
             {exporting && !batchExportProgress
               ? "正在合成成片..."
-              : `导出成片 (${filledCount}/${template.slots.length})`}
+              : !isLoggedIn
+                ? `登录后导出 (${filledCount}/${template.slots.length})`
+                : currentTemplatePoints === null
+                  ? `导出成片 (${filledCount}/${template.slots.length})`
+                  : currentTemplatePoints === 0
+                    ? `免费导出 (${filledCount}/${template.slots.length})`
+                    : `导出成片 · ${currentTemplatePoints} 积分`}
           </span>
         </button>
 
@@ -699,7 +711,9 @@ export const RightInspector: React.FC<Props> = ({
             <span>
               {batchExportProgress
                 ? batchExportProgress
-                : `批量导出全部 ${readyCharacterCount} 个角色`}
+                : batchTotalPoints !== null && batchTotalPoints > 0
+                  ? `批量导出全部 ${readyCharacterCount} 个角色 · 共 ${batchTotalPoints} 积分`
+                  : `批量导出全部 ${readyCharacterCount} 个角色`}
             </span>
           </button>
         )}
