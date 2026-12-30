@@ -9,6 +9,7 @@ import {
   ExportFormat,
   ExportRequest,
   OrderStatusRes,
+  OrthoClientConfig,
   PlatformConfig,
   PlatformUserProfile,
   RechargeListRes,
@@ -149,6 +150,10 @@ export async function platformGetBalanceRust(): Promise<number | null> {
 
 export async function platformGetPricingRust(): Promise<TemplatePriceItem[]> {
   return invoke<TemplatePriceItem[]>("platform_get_pricing");
+}
+
+export async function platformGetClientConfigRust(): Promise<OrthoClientConfig> {
+  return invoke<OrthoClientConfig>("platform_get_client_config");
 }
 
 export async function platformGetRechargeListRust(): Promise<RechargeListRes> {

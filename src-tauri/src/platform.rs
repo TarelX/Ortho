@@ -54,10 +54,18 @@ fn normalize_api_base(raw: &str) -> String {
 }
 
 pub fn resolve_runtime_api_base() -> String {
-    let env_base = std::env::var("ORTHO_API_BASE")
-        .ok()
-        .filter(|s| !s.trim().is_empty());
-    normalize_api_base(env_base.as_deref().unwrap_or(DEFAULT_API_BASE))
+    #[cfg(debug_assertions)]
+    {
+        let env_base = std::env::var("ORTHO_API_BASE")
+            .ok()
+            .filter(|s| !s.trim().is_empty());
+        return normalize_api_base(env_base.as_deref().unwrap_or(DEFAULT_API_BASE));
+    }
+    #[cfg(not(debug_assertions))]
+    {
+        // Release 正式包强制锁定生产域名，防止通过环境变量将登录与定价劫持到本地伪造服务
+        normalize_api_base(DEFAULT_API_BASE)
+    }
 }
 
 fn load_state(app: &AppHandle) -> PersistedAuthState {
@@ -127,6 +135,13 @@ pub struct PlatformUserProfile {
     pub is_member: i32,
     pub level_name: Option<String>,
     pub points_balance: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OrthoClientConfig {
+    pub watermark_enabled: bool,
+    pub watermark_text: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -456,18 +471,55 @@ fn build_canonical_items(counts: &BTreeMap<String, u32>) -> String {
         .join(",")
 }
 
+fn max_slots_for_template(template_id: &str) -> Option<usize> {
+    match template_id.trim() {
+        "tri-view-classic" => Some(3),
+        "tri-view-pro" => Some(4),
+        "sheet-6-compact" => Some(6),
+        "sheet-9-square" => Some(9),
+        "sheet-10-landscape" => Some(10),
+        _ => None,
+    }
+}
+
+fn validate_template_slot_limit(template_id: &str, request: &ExportRequest) -> Result<(), String> {
+    let max_slots = max_slots_for_template(template_id)
+        .ok_or_else(|| format!("不支持的设定板模板标识：{}", template_id))?;
+    if request.slots.len() > max_slots {
+        return Err(format!(
+            "导出画格数（{}）超出模板「{}」允许上限（{}）",
+            request.slots.len(),
+            template_id,
+            max_slots
+        ));
+    }
+    Ok(())
+}
+
 fn precheck_export_request(req: &ExportRequest) -> Result<(), String> {
     if req.slots.is_empty() {
         return Err("没有可导出的照片槽位".to_string());
     }
     for s in &req.slots {
-        if !s.image_path.trim().is_empty() && !Path::new(&s.image_path).exists() {
-            return Err(format!("原图文件不存在：{}", s.image_path));
+        if !s.image_path.trim().is_empty() {
+            let p = Path::new(&s.image_path);
+            if !p.exists() {
+                return Err(format!("原图文件不存在：{}", s.image_path));
+            }
+            fs::File::open(p)
+                .map_err(|e| format!("原图文件无法读取（{}）：{}", s.image_path, e))?;
         }
     }
     if let Some(parent) = Path::new(&req.output_path).parent() {
-        if !parent.as_os_str().is_empty() && !parent.exists() {
-            return Err(format!("输出目录不存在：{}", parent.display()));
+        if !parent.as_os_str().is_empty() {
+            if !parent.exists() {
+                return Err(format!("输出目录不存在：{}", parent.display()));
+            }
+            // 扣费前实测目标目录写入权限，最大限度避免扣费后本地写盘失败
+            let probe_path = parent.join(format!(".ortho_write_probe_{}.tmp", Uuid::new_v4()));
+            fs::write(&probe_path, b"1")
+                .map_err(|e| format!("输出目录不可写（{}）：{}", parent.display(), e))?;
+            let _ = fs::remove_file(&probe_path);
         }
     }
     Ok(())
@@ -708,6 +760,29 @@ pub async fn platform_get_pricing(app: AppHandle) -> Result<Vec<TemplatePriceIte
 }
 
 #[tauri::command]
+pub async fn platform_get_client_config(app: AppHandle) -> Result<OrthoClientConfig, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let data = api_request(&app, "GET", "/c/o/ortho/client/config", None, false)?;
+        let watermark_enabled = data
+            .get("watermarkEnabled")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+        let watermark_text = data
+            .get("watermarkText")
+            .and_then(|v| v.as_str())
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "构面 Ortho · 预览水印".to_string());
+        Ok(OrthoClientConfig {
+            watermark_enabled,
+            watermark_text,
+        })
+    })
+    .await
+    .map_err(|e| format!("获取客户端配置失败: {}", e))?
+}
+
+#[tauri::command]
 pub async fn platform_get_recharge_list(app: AppHandle) -> Result<RechargeListRes, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let data = api_request(&app, "GET", "/c/points/recharge/list", None, true)?;
@@ -848,7 +923,8 @@ pub async fn export_sheet_billed(
     request: ExportRequest,
 ) -> Result<BilledExportResult, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        // 1. 扣费前先做本地路径预检，避免无效扣分
+        // 1. 扣费前先做模板槽位防套利校验 + 本地读写预检，避免无效扣分
+        validate_template_slot_limit(&template_id, &request)?;
         precheck_export_request(&request)?;
 
         // 2. 向平台请求扣分并校验 Ed25519 签名凭证
@@ -887,8 +963,10 @@ pub async fn export_batch_billed(
         if items.is_empty() {
             return Err("没有可批量导出的角色".to_string());
         }
-        // 1. 全部角色先做本地预检
+        // 1. 全部角色先做模板槽位防套利校验 + 本地读写预检
         for item in &items {
+            validate_template_slot_limit(&item.template_id, &item.request)
+                .map_err(|e| format!("角色「{}」校验失败：{}", item.character_name, e))?;
             precheck_export_request(&item.request)
                 .map_err(|e| format!("角色「{}」预检失败：{}", item.character_name, e))?;
         }

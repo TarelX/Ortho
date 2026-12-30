@@ -21,6 +21,7 @@ import {
   CharacterWorkspace,
   ExportResult,
   FaceBlurRegion,
+  OrthoClientConfig,
   PlatformUserProfile,
   SheetTemplate,
   SlotState,
@@ -52,6 +53,7 @@ import {
   pickExportPath,
   pickImageFiles,
   platformGetBalanceRust,
+  platformGetClientConfigRust,
   platformGetPricingRust,
   platformGetProfileRust,
   platformLogoutRust,
@@ -407,6 +409,10 @@ export default function App() {
   const [userProfile, setUserProfile] = useState<PlatformUserProfile | null>(null);
   const [pricingMap, setPricingMap] = useState<Record<string, TemplatePriceItem>>({});
   const [pricingLoaded, setPricingLoaded] = useState(false);
+  const [clientConfig, setClientConfig] = useState<OrthoClientConfig>({
+    watermarkEnabled: false,
+    watermarkText: "构面 Ortho · 预览水印",
+  });
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authReasonHint, setAuthReasonHint] = useState<string | null>(null);
   const [rechargeModalOpen, setRechargeModalOpen] = useState(false);
@@ -469,6 +475,20 @@ export default function App() {
     }
   }, []);
 
+  const refreshClientConfig = useCallback(async () => {
+    try {
+      const cfg = await platformGetClientConfigRust();
+      setClientConfig((prev) =>
+        prev.watermarkEnabled === cfg.watermarkEnabled &&
+        prev.watermarkText === cfg.watermarkText
+          ? prev
+          : cfg
+      );
+    } catch {
+      // 网络离线时静默保留现有配置
+    }
+  }, []);
+
   const refreshProfile = useCallback(async () => {
     try {
       const profile = await platformGetProfileRust();
@@ -506,23 +526,23 @@ export default function App() {
       syncInFlightRef.current = true;
       lastSyncAtRef.current = now;
       try {
-        await Promise.all([refreshPricing(), refreshBalanceSilent()]);
+        await Promise.all([refreshPricing(), refreshClientConfig(), refreshBalanceSilent()]);
       } finally {
         syncInFlightRef.current = false;
       }
     },
-    [refreshPricing, refreshBalanceSilent]
+    [refreshPricing, refreshClientConfig, refreshBalanceSilent]
   );
 
   useEffect(() => {
     lastSyncAtRef.current = Date.now();
-    void Promise.all([refreshPricing(), refreshProfile()]).finally(() => {
+    void Promise.all([refreshPricing(), refreshClientConfig(), refreshProfile()]).finally(() => {
       setAuthChecked(true);
     });
     void orthoGetAppVersionRust()
       .then((v) => setAppVersion(v))
       .catch(() => {});
-  }, [refreshPricing, refreshProfile]);
+  }, [refreshPricing, refreshClientConfig, refreshProfile]);
 
   const handleCheckUpdate = useCallback(
     async (silent = false) => {
@@ -2375,6 +2395,8 @@ export default function App() {
             settings={settings}
             isEmptyCanvas={isEmptyCanvas}
             loadingAssets={loadingAssets}
+            previewWatermarkEnabled={clientConfig.watermarkEnabled}
+            previewWatermarkText={clientConfig.watermarkText}
             onSelectSlot={(sid) => {
               updateActiveChar((ch) => ({
                 ...ch,

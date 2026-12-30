@@ -34,6 +34,8 @@ interface Props {
   settings: CanvasSettings;
   isEmptyCanvas: boolean;
   loadingAssets: boolean;
+  previewWatermarkEnabled?: boolean;
+  previewWatermarkText?: string;
   onSelectSlot: (slotId: string | null) => void;
   onSelectBlur: (blurId: string | null) => void;
   onBeginEditAction: () => void;
@@ -125,6 +127,8 @@ export const CanvasEditor = React.forwardRef<CanvasEditorHandle, Props>(
       settings,
       isEmptyCanvas,
       loadingAssets,
+      previewWatermarkEnabled = false,
+      previewWatermarkText = "构面 Ortho · 预览水印",
       onSelectSlot,
       onSelectBlur,
       onBeginEditAction,
@@ -475,6 +479,43 @@ export const CanvasEditor = React.forwardRef<CanvasEditorHandle, Props>(
         }
       }
 
+      // 极淡斜向预览水印（由管理端开关实时控制，仅绘制在预览画布上，导出成片始终无水印）
+      if (previewWatermarkEnabled && !isEmptyCanvas) {
+        const wmText = (previewWatermarkText || "构面 Ortho · 预览水印").trim() || "构面 Ortho · 预览水印";
+        const fontSize = Math.max(15, Math.round(previewDim.width * 0.022));
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, previewDim.width, previewDim.height);
+        ctx.clip();
+
+        ctx.translate(previewDim.width / 2, previewDim.height / 2);
+        ctx.rotate((-28 * Math.PI) / 180);
+        ctx.font = `600 ${fontSize}px "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.lineJoin = "round";
+        ctx.lineWidth = Math.max(1.5, fontSize * 0.08);
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+        ctx.fillStyle = "rgba(20, 20, 24, 0.13)";
+
+        const measuredW = Math.max(120, ctx.measureText(wmText).width);
+        const stepX = Math.round(measuredW + fontSize * 4.2);
+        const stepY = Math.round(fontSize * 5.0);
+        const diag = Math.hypot(previewDim.width, previewDim.height);
+        const halfExtent = Math.ceil(diag * 0.65);
+
+        let rowIdx = 0;
+        for (let y = -halfExtent; y <= halfExtent; y += stepY) {
+          const offsetX = rowIdx % 2 === 1 ? Math.round(stepX * 0.5) : 0;
+          for (let x = -halfExtent - stepX; x <= halfExtent + stepX; x += stepX) {
+            ctx.strokeText(wmText, x + offsetX, y);
+            ctx.fillText(wmText, x + offsetX, y);
+          }
+          rowIdx += 1;
+        }
+        ctx.restore();
+      }
+
       if (dragState?.type === "swap") {
         const fromSlot = template.slots.find((s) => s.id === dragState.fromSlotId);
         if (fromSlot) {
@@ -548,6 +589,8 @@ export const CanvasEditor = React.forwardRef<CanvasEditorHandle, Props>(
       previewGapPx,
       imgVersion,
       isEmptyCanvas,
+      previewWatermarkEnabled,
+      previewWatermarkText,
     ]);
 
     const hitTestBlurControl = (cx: number, cy: number) => {

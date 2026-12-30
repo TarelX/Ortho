@@ -107,14 +107,57 @@ fn reveal_in_folder(path: String) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(desktop)]
+fn focus_main_window(app: &tauri::AppHandle) {
+    use tauri::Manager;
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        // 绕过 Windows 前台窗口锁，确保最小化或被浏览器遮挡时也能稳定置前并抢占焦点
+        let _ = window.set_always_on_top(true);
+        let _ = window.set_focus();
+        let _ = window.set_always_on_top(false);
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+
+    // single-instance 必须作为首个插件注册，防止协议二次唤起时多开进程
+    #[cfg(desktop)]
+    {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            focus_main_window(app);
+        }));
+    }
+
+    builder
+        .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .setup(|app| {
+            #[cfg(any(windows, target_os = "linux"))]
+            {
+                use tauri_plugin_deep_link::DeepLinkExt;
+                // 除 NSIS 安装期注册外，启动时兜底注册一次，确保旧版本走在线更新升级后无需重装即可生效
+                if let Err(err) = app.deep_link().register_all() {
+                    eprintln!("[ortho] deep-link register_all skipped: {}", err);
+                }
+            }
+            #[cfg(desktop)]
+            {
+                use tauri_plugin_deep_link::DeepLinkExt;
+                let handle = app.handle().clone();
+                app.deep_link().on_open_url(move |_event| {
+                    focus_main_window(&handle);
+                });
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             expand_image_paths,
             analyze_images,
@@ -128,6 +171,7 @@ pub fn run() {
             platform::platform_get_profile,
             platform::platform_get_balance,
             platform::platform_get_pricing,
+            platform::platform_get_client_config,
             platform::platform_get_recharge_list,
             platform::platform_create_recharge_order,
             platform::platform_query_order_status,

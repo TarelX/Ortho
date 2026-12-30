@@ -206,6 +206,11 @@ export interface PlatformUserProfile {
   pointsBalance: number;
 }
 
+export interface OrthoClientConfig {
+  watermarkEnabled: boolean;
+  watermarkText: string;
+}
+
 export interface TemplatePriceItem {
   id: string;
   templateId: string;
